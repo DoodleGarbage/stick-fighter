@@ -1,0 +1,18 @@
+[gd_scene load_steps=2 format=3 uid="uid://iv4qmcq73vpl"]
+
+[ext_resource type="Script" uid="uid://cerntdcx5bbs8" path="res://weapon_selector.gd" id="1_2fi1s"]
+
+[node name="WeaponSelection" type="VBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_2fi1s")
+
+[node name="Wp1" type="OptionButton" parent="."]
+layout_mode = 2
+
+[node name="Wp2" type="OptionButton" parent="."]
+visible = false
+layout_mode = 2

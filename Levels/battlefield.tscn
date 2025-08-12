@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3 uid="uid://cuxxd4gpvmv4g"]
+
+[ext_resource type="Texture2D" uid="uid://cx30bkycdiqk8" path="res://icon.svg" id="1_hy033"]
+
+[sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_62550"]
+
+[node name="Battlefield" type="Node2D"]
+
+[node name="StaticBody2D" type="StaticBody2D" parent="."]
+position = Vector2(0, 694)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
+shape = SubResource("WorldBoundaryShape2D_62550")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, 761)
+scale = Vector2(100, 1)
+texture = ExtResource("1_hy033")

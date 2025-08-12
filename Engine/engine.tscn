@@ -1,0 +1,186 @@
+[gd_scene load_steps=5 format=3 uid="uid://cy4k5cwo7l2ak"]
+
+[ext_resource type="Script" uid="uid://brl5xkh2uxwvo" path="res://Engine/engine.gd" id="1_dswnk"]
+[ext_resource type="PackedScene" uid="uid://cuxxd4gpvmv4g" path="res://Levels/battlefield.tscn" id="2_v4srv"]
+[ext_resource type="Script" uid="uid://bchktdjulokm" path="res://Engine/gui_manager.gd" id="4_2diaf"]
+[ext_resource type="PackedScene" uid="uid://iv4qmcq73vpl" path="res://weapon_selection.tscn" id="4_v4srv"]
+
+[node name="Engine" type="Node" node_paths=PackedStringArray("CAMERA")]
+script = ExtResource("1_dswnk")
+CAMERA = NodePath("Viewer")
+
+[node name="Battlefield" parent="." instance=ExtResource("2_v4srv")]
+
+[node name="Viewer" type="Camera2D" parent="."]
+enabled = false
+
+[node name="InputTimer" type="Timer" parent="."]
+wait_time = 0.75
+one_shot = true
+
+[node name="Node2D" type="Node2D" parent="."]
+position = Vector2(-328.27356, 625.97766)
+
+[node name="Node2D" type="Node2D" parent="Node2D"]
+position = Vector2(863.93146, -9.094055)
+
+[node name="GUI" type="CanvasLayer" parent="."]
+
+[node name="Join" type="Control" parent="GUI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Lobby" type="VBoxContainer" parent="GUI/Join"]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.2
+anchor_top = 0.1
+anchor_right = 0.8
+anchor_bottom = 0.9
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SetName" type="TextEdit" parent="GUI/Join/Lobby"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+placeholder_text = "Enter Player Name"
+
+[node name="Label" type="Label" parent="GUI/Join/Lobby"]
+layout_mode = 2
+text = "Enter Game IP"
+
+[node name="IP" type="TextEdit" parent="GUI/Join/Lobby"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+placeholder_text = "127.0.0.1:4444"
+
+[node name="Join" type="Button" parent="GUI/Join/Lobby"]
+layout_mode = 2
+text = "Join"
+
+[node name="HSeparator" type="HSeparator" parent="GUI/Join/Lobby"]
+layout_mode = 2
+
+[node name="Port" type="TextEdit" parent="GUI/Join/Lobby"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+text = "4444"
+placeholder_text = "Port"
+
+[node name="Create" type="Button" parent="GUI/Join/Lobby"]
+layout_mode = 2
+text = "Create Game"
+
+[node name="Game" type="HBoxContainer" parent="GUI/Join"]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.1
+anchor_top = 0.1
+anchor_right = 0.9
+anchor_bottom = 0.9
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_2diaf")
+
+[node name="Player1" type="VBoxContainer" parent="GUI/Join/Game"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="PlayerData" type="Label" parent="GUI/Join/Game/Player1"]
+layout_mode = 2
+text = "Player Name"
+horizontal_alignment = 1
+
+[node name="Select" type="Label" parent="GUI/Join/Game/Player1"]
+layout_mode = 2
+text = "Select Your Weapons!"
+horizontal_alignment = 1
+
+[node name="WeaponSelection" parent="GUI/Join/Game/Player1" instance=ExtResource("4_v4srv")]
+layout_mode = 2
+
+[node name="Sep" type="HSeparator" parent="GUI/Join/Game/Player1"]
+layout_mode = 2
+
+[node name="Wait" type="Label" parent="GUI/Join/Game/Player1"]
+visible = false
+layout_mode = 2
+text = "Waiting For Ready..."
+horizontal_alignment = 1
+
+[node name="Ready" type="Label" parent="GUI/Join/Game/Player1"]
+visible = false
+layout_mode = 2
+text = "Ready!"
+horizontal_alignment = 1
+
+[node name="Confirm" type="Button" parent="GUI/Join/Game/Player1"]
+visible = false
+layout_mode = 2
+text = "Confirm"
+
+[node name="Player2" type="VBoxContainer" parent="GUI/Join/Game"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="PlayerData" type="Label" parent="GUI/Join/Game/Player2"]
+layout_mode = 2
+text = "Waiting For Player"
+horizontal_alignment = 1
+
+[node name="Select" type="Label" parent="GUI/Join/Game/Player2"]
+layout_mode = 2
+text = "Select Your Weapons!"
+horizontal_alignment = 1
+
+[node name="WeaponSelection" parent="GUI/Join/Game/Player2" instance=ExtResource("4_v4srv")]
+layout_mode = 2
+
+[node name="Sep" type="HSeparator" parent="GUI/Join/Game/Player2"]
+layout_mode = 2
+
+[node name="Wait" type="Label" parent="GUI/Join/Game/Player2"]
+visible = false
+layout_mode = 2
+text = "Waiting For Ready..."
+horizontal_alignment = 1
+
+[node name="Ready" type="Label" parent="GUI/Join/Game/Player2"]
+visible = false
+layout_mode = 2
+text = "Ready!"
+horizontal_alignment = 1
+
+[node name="Confirm" type="Button" parent="GUI/Join/Game/Player2"]
+visible = false
+layout_mode = 2
+text = "Confirm"
+
+[node name="Data" type="VBoxContainer" parent="GUI"]
+anchors_preset = -1
+offset_right = 145.0
+offset_bottom = 50.0
+
+[node name="FRAMES" type="Label" parent="GUI/Data"]
+layout_mode = 2
+
+[node name="IP" type="Label" parent="GUI/Data"]
+layout_mode = 2
+
+[node name="RESYNC" type="CheckButton" parent="GUI/Data"]
+layout_mode = 2
+text = "Enable Resync"
+
+[connection signal="timeout" from="InputTimer" to="." method="reset_inputs"]
+[connection signal="pressed" from="GUI/Join/Lobby/Join" to="." method="join_game"]
+[connection signal="pressed" from="GUI/Join/Lobby/Create" to="." method="create_game"]
+[connection signal="join_lob" from="GUI/Join/Game" to="." method="join_lob"]
+[connection signal="pressed" from="GUI/Join/Game/Player1/Confirm" to="." method="ready_up"]
+[connection signal="pressed" from="GUI/Join/Game/Player2/Confirm" to="." method="ready_up"]

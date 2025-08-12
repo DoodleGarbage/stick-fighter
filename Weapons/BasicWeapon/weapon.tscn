@@ -1,0 +1,48 @@
+[gd_scene load_steps=10 format=3 uid="uid://c6bmauukqfn0f"]
+
+[ext_resource type="SpriteFrames" uid="uid://dw1kghr7i30xq" path="res://Weapons/BasicWeapon/basic_weapon_anims.tres" id="1_v5ua6"]
+[ext_resource type="Script" uid="uid://qjmheieg7bj" path="res://Weapons/BasicWeapon/weapon.gd" id="2_7miph"]
+[ext_resource type="Script" uid="uid://ceeakd0x47b7c" path="res://Resources/combo.gd" id="3_7miph"]
+[ext_resource type="Script" uid="uid://dtw6rjstned83" path="res://Engine/collider.gd" id="3_bkeug"]
+[ext_resource type="Script" uid="uid://5oq78vfl1b7n" path="res://Weapons/BasicWeapon/action.gd" id="4_kbn1n"]
+[ext_resource type="Script" uid="uid://c8d2g8645cbln" path="res://Resources/attack_data.gd" id="5_bkeug"]
+
+[sub_resource type="Resource" id="Resource_bkeug"]
+script = ExtResource("3_7miph")
+identifier = "light"
+execution = Array[String](["light"])
+metadata/_custom_type_script = "uid://ceeakd0x47b7c"
+
+[sub_resource type="Resource" id="Resource_kbn1n"]
+script = ExtResource("5_bkeug")
+start_frame = 4
+end_frame = 5
+push_direction = Vector2(0.2, -1)
+push_force = 2000.0
+metadata/_custom_type_script = "uid://c8d2g8645cbln"
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_swcir"]
+size = Vector2(85.5, 50)
+
+[node name="Weapon" type="AnimatedSprite2D"]
+sprite_frames = ExtResource("1_v5ua6")
+animation = &"light"
+frame = 5
+script = ExtResource("2_7miph")
+action_combo = Array[ExtResource("3_7miph")]([SubResource("Resource_bkeug")])
+
+[node name="light" type="Node2D" parent="."]
+script = ExtResource("4_kbn1n")
+
+[node name="light" type="Area2D" parent="light"]
+monitoring = false
+monitorable = false
+script = ExtResource("3_bkeug")
+attack_data = SubResource("Resource_kbn1n")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="light/light"]
+position = Vector2(26.25, 6)
+shape = SubResource("RectangleShape2D_swcir")
+
+[connection signal="action_triggered" from="light" to="." method="actor_triggered"]
+[connection signal="body_entered" from="light/light" to="light" method="_body_detected"]
