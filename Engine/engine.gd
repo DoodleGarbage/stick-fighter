@@ -1,12 +1,6 @@
 extends Node
 
 
-## TODO: Figure out what's what with the Rollback code and the Future Inputs code.
-## There's something going wrong with communication with the other client; they easily stop communicating. I believe this is due to an issue with snapshots & futures; some futures can be and the past (not anymore?) and rollbacks are not happening despite being called for.
-## TODO: Clear out un-needed snapshots. This goes hand-in-hand with the above, because if you can understand what's going on each frame, then you'll know what frames can go into the trash.
-## The biggest issue is desync; from the poking around, it's clear that the clients *can* simulate the events on their own, given the inputs. Giving the inputs is the hardest point here. The problem could also lie in the desync of frames. We're tracking it as # since start of fight, which can be inconsistent for both sides from loading n whatnot. Perhaps identify a way to make it relative to the other, instead of a clunky constant?
-
-
 @export_group("Nodes")
 ## The camera used to view the map.
 @export var CAMERA : Camera2D
@@ -25,8 +19,11 @@ func _ready() -> void:
 	## Network setup
 	multiplayer.connected_to_server.connect(join_connected)
 	multiplayer.peer_connected.connect(peer_connected)
-	
-	#_update_bodies()
+	multiplayer.server_disconnected.connect(_quit)
+	multiplayer.peer_disconnected.connect(_quit)
+
+func _quit() -> void:
+	get_tree().quit()
 
 ## A collection of every input before the next physics frame.
 var frame_inputs : Array[String] = []
@@ -77,18 +74,7 @@ func check_combo(character, inputs) -> void:
 
 func _physics_process(_delta: float) -> void:
 	
-	# When we execute the frame inputs, we can record the actions performed ('heavy slash', 'jump', etc.) and then use those inputs to replay a match, using determinisim.
-	# In addition, we will need the ability to 'rollback' time for proper (and fun) networking.
-	# Rollback code seems like quite a pain with colliders, but if we collect all hits and collisions in one place (here), it may be doable. Undoing movement is the more difficult part, plus the interaction with threaded physics.
-	# Or, the other alternative is to ditch rollback and instead simply guarantee that all players have put in their inputs/executions each physics frame, slowing down if there's lag. Aka, deplay based netcode.
-	# Or, a not-quite rollback (or maybe it is?) With running synchs constantly between players.
-	# These options will need to considered.
-	
-	# Useful Rollback Netcode info https://www.snapnet.dev/blog/netcode-architectures-part-2-rollback/
-	# Need to be able to load the game save state back to the time when the new input is recieved, and then with that information, force run through the physics process however many times necessary to get back to the current state.
-	# For this purpose, I need to either: A, figure out some way to run physics_process multiple times, or B, figure out some settings or method that allows me to manually call necessary functions (such as not using built-in velocity and using my own implementation)
-	# There might also be a world where states n whatnot of rollback are implemented but we simply just pop the whole game back to the frame and proceed as normal, instead of trying to fastforward to the current frame.
-	# Here's an idea: it might be possible to 'simulate' that physics tick speed by calculating the number of frames we need to run back and using the default rate calculate what tick setting would restore us to the future in 1 of the original frame. (i.e., we're at 10/sec, then we do like 234 and roll forward 7 frames or whatever before going back to 10/sec) Setting the physics tick rate in real time does seem to be possible (testing needed). This might cause some jank with visuals though lol.
+	# TODO: Implement rollback speedup
 	
 	if not in_game:
 		return
@@ -120,19 +106,9 @@ func _physics_process(_delta: float) -> void:
 	get_tree().physics_interpolation = true
 	snapshots.append(create_snapshot())
 	
-	if multiplayer.is_server() and re_sync_enabled:
-		re_sync_frame += 1
-		if re_sync_frame >= 100:
-			re_sync_frame = 0
-			sync_inputs.rpc(last_input_recieved)
-			## We cannot send snapshots wholesale, so we need to break down the snapshot into simpler components
-			var paths : Array = snapshots[-1].bodies_list
-			var get_paths = func(obj:Node): return obj.get_path()
-			full_resync.rpc(paths.map(get_paths), snapshots[-1].bodies_states, snapshots[-1].input_one)
 	
 	
-	if last_input_recieved % 5 == 0:
-		sync_inputs.rpc(last_input_recieved)
+	
 	
 	## future_inputs should be in order, so the first will always be the oldest frame (and since its from the future..)
 	if future_inputs.size() > 0:
@@ -156,10 +132,31 @@ func _physics_process(_delta: float) -> void:
 		## save_inputs will need to happen in the input_sent code where the snapshots are emptied, not here.
 		#save_inputs()
 	
+	
+		#send_inputs.rpc(get_player_inputs(), last_input_recieved)
+	
+	if multiplayer.is_server() and re_sync_requested:
+		## We cannot send snapshots wholesale, so we need to break down the snapshot into simpler components
+		var paths : Array = snapshots[-1].bodies_list
+		var get_paths = func(obj:Node): return obj.get_path()
+		full_resync.rpc(paths.map(get_paths), snapshots[-1].bodies_states, snapshots[-1].input_one)
+		re_sync_requested = false
+		#await resync_successful
+	
+	
+	
+	if (snapshots.size() > 1 and snapshots[-1].input_one != snapshots[-2].input_one):
+		last_sent_input = snapshots[-1].input_one
+		send_inputs.rpc(snapshots[-1].input_one, last_input_recieved)
+	#else: ## Don't check sync if we sent input
+		#if last_input_recieved % 5 == 0:
+			#check_sync.rpc(snapshots[-1].input_one, last_input_recieved)
+	
 	#if future_inputs.sidadada#
 	## Check if we need to send any inputs to the other peer.
-	if snapshots.size() > 1 and (snapshots[-1].input_one[0] != "" or snapshots[-1].input_one[1] != snapshots[-2].input_one[1] or snapshots[-1].input_one[2]):
-		send_inputs.rpc(snapshots[-1].input_one, last_input_recieved)
+	#if snapshots.size() > 1 and (snapshots[-1].input_one[0] != "" or snapshots[-1].input_one[1] != snapshots[-2].input_one[1] or snapshots[-1].input_one[2]):
+		#send_inputs.rpc(snapshots[-1].input_one, last_input_recieved)
+	
 	
 	## Inputs are collected and stored in snapshots
 	if not PLAYER.is_locked():
@@ -197,6 +194,8 @@ func _physics_process(_delta: float) -> void:
 		
 		body.update_visuals()
 		body.move_and_slide()
+	
+	
 	
 	last_input_recieved += 1
 	
@@ -242,11 +241,8 @@ func create_snapshot() -> Snapshot:
 		snap.bodies_list.append(body)
 		snap.bodies_states.append(body.get_state())
 	## Collect Inputs
-	var side_movement := Input.get_axis("move_left", "move_right")
-	snap.input_one.append(queued_action)
+	snap.input_one = get_player_inputs()
 	queued_action = ""
-	snap.input_one.append(side_movement)
-	snap.input_one.append(jump_flag)
 	jump_flag = false
 	## Player 2 dummy values until we recieve the inputs.
 	snap.input_two.append("")
@@ -259,6 +255,13 @@ func create_snapshot() -> Snapshot:
 	#queued_modifications = []
 	return snap
 
+func get_player_inputs() -> Array:
+	var inputs : Array = []
+	var side_movement := Input.get_axis("move_left", "move_right")
+	inputs.append(queued_action)
+	inputs.append(side_movement)
+	inputs.append(jump_flag)
+	return inputs
 
 var queued_action : String = ""
 func queue_action(identifier:String) -> void:
@@ -277,12 +280,13 @@ func load_snapshot(snap:Snapshot) -> void:
 
 ## This is the # of frames since the last input was recieved. We set it to 0 after recieving an input, each frame that follows that input is our latest frame, making it relative to the last time inputs were sent, instead of a global number. The same is happening on the other end; when they send an input, they send it in terms of # of frames since we last sent an input.
 var last_input_recieved : int = 0
+var last_sent_input : Array = []
 
 ## This is the frame tracked by the Server used to do a total re-sync with the other side occasionally.
-var re_sync_frame : int = 0
-var re_sync_enabled : bool :
-	get:
-		return $GUI/Data/RESYNC.button_pressed
+#var re_sync_frame : int = 0
+#var re_sync_enabled : bool :
+	#get:
+		#return $GUI/Data/RESYNC.button_pressed
 
 ## This frame is the frame that we need to rollback to after recieving the other side's input
 var rollback_frame : Snapshot
@@ -437,33 +441,62 @@ func send_weapons(weapons:Array[String]) -> void:
 		return
 	player_1_weapons = weapons
 
-## Sends a frame-sync that is basically a confirmation that "hey! we're still here, just not sending input!"
-@rpc("any_peer", "call_remote", "reliable", 1)
-func sync_inputs(frame:int) -> void:
-	#print("Syncing Frames! ", frame, " Us: ", last_input_recieved)
-	$GUI/Data/FRAMES.text = "Frame Discrepancy: " + str(last_input_recieved - frame) + " (We're ahead if +)"
-	## Essentially, by recieving this, we know they aren't doing anything up to this frame.
-	if frame > last_input_recieved:
-		snapshots = []
-	for future in future_inputs:
-		future.frame -= last_input_recieved
-	last_input_recieved = 0
-	
-	return
+### Sends a frame-sync that is basically a confirmation that "hey! we're still here, just not sending input!"
+#@rpc("any_peer", "call_remote", "reliable", 1)
+#func sync_inputs(frame:int) -> void:
+	##print("Syncing Frames! ", frame, " Us: ", last_input_recieved)
+	#$GUI/Data/FRAMES.text = "Frame Discrepancy: " + str(last_input_recieved - frame) + " (We're ahead if +)"
+	### Essentially, by recieving this, we know they aren't doing anything up to this frame.
+	#if frame > last_input_recieved:
+		#snapshots = []
+	#for future in future_inputs:
+		#future.frame -= last_input_recieved
+	#last_input_recieved = 0
+	#
+	#return
 
+## Used to check if a resync has been requested.
+var re_sync_requested : bool = false
+signal resync_successful
 
+func request_full_resync() -> void:
+	if multiplayer.is_server():
+		re_sync_requested = true
+		return
+	resync_request.rpc()
+
+@rpc("any_peer","call_remote","reliable", 1)
+func resync_request() -> void:
+	if not multiplayer.is_server():
+		re_sync_requested = true
 
 @rpc("authority", "call_remote", "reliable", 1)
 func full_resync(body_list:Array, body_states:Array, input_one:Array) -> void:
-	sync_inputs(last_input_recieved)
+	last_input_recieved = 0
+	send_inputs.rpc(get_player_inputs(), last_input_recieved)
 	print("Performing a total resync!")
+	snapshots = []
+	future_inputs = []
 	var new_state : Snapshot = Snapshot.new()
 	new_state.bodies_list.assign(body_list.map(get_node))
 	new_state.bodies_states.assign(body_states)
 	new_state.input_one.assign(input_one)
 	rollback_frame = new_state
 	rollback_needed = true
+	resync_success.rpc()
 	return
+
+@rpc("any_peer", "call_remote", "reliable", 1)
+func resync_success() -> void:
+	snapshots = []
+	future_inputs = []
+	last_input_recieved = 0
+	resync_successful.emit()
+
+@rpc("any_peer", "call_remote", "reliable", 1)
+func check_sync(last_seen_input:Array, frame:int) -> void:
+	if last_seen_input != last_sent_input:
+		request_full_resync()
 
 ## 'frame' is the number of frames they've simulated since we recieved their last input
 ## at this point, last_input_recieved is our # of frames we've simulated since we recieved their last input
@@ -474,7 +507,7 @@ func send_inputs(inputs:Array, frame:int) -> void:
 	var current_frame : int = last_input_recieved
 	last_input_recieved = 0
 	## If frame is smaller, then they are in the past.
-	if frame < last_input_recieved:
+	if (frame < last_input_recieved):
 		print("Rollback will be needed!")
 		rollback_needed = true
 		for snap in snapshots.size():

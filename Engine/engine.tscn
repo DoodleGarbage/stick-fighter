@@ -174,9 +174,9 @@ layout_mode = 2
 [node name="IP" type="Label" parent="GUI/Data"]
 layout_mode = 2
 
-[node name="RESYNC" type="CheckButton" parent="GUI/Data"]
+[node name="RESYNC" type="Button" parent="GUI/Data"]
 layout_mode = 2
-text = "Enable Resync"
+text = "Request Resync"
 
 [connection signal="timeout" from="InputTimer" to="." method="reset_inputs"]
 [connection signal="pressed" from="GUI/Join/Lobby/Join" to="." method="join_game"]
@@ -184,3 +184,4 @@ text = "Enable Resync"
 [connection signal="join_lob" from="GUI/Join/Game" to="." method="join_lob"]
 [connection signal="pressed" from="GUI/Join/Game/Player1/Confirm" to="." method="ready_up"]
 [connection signal="pressed" from="GUI/Join/Game/Player2/Confirm" to="." method="ready_up"]
+[connection signal="pressed" from="GUI/Data/RESYNC" to="." method="request_full_resync"]
